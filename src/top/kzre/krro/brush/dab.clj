@@ -6,7 +6,7 @@
   (:import
     (clojure.lang PersistentQueue)
     (top.kzre.colorutils.color RGB)
-    (top.kzre.colorutils.blend Blends)
+    (top.kzre.colorutils.blend Blend)
     (top.kzre.pixelshape MaskType PixelShape)))
 
 ;; 最大缓存条目数
@@ -230,7 +230,7 @@
   (let [{:keys [dab]} brush-spec
         primary-spec (:primary dab)
         secondary-spec (:secondary dab)
-        blend-mode (util/blend-mode-str dab Blends/MULTIPLY)
+        blend-mode (util/blend-mode-str dab Blend/MULTIPLY)
         primary (cached-generate-dab* (assoc brush-spec :dab primary-spec) params)
         secondary (cached-generate-dab* (assoc brush-spec :dab secondary-spec) params)
         size (:width primary)
@@ -240,7 +240,7 @@
             a2 (float (aget (:data secondary) i))
             c1 (RGB/rgb a1 a1 a1)
             c2 (RGB/rgb a2 a2 a2)
-            blended (Blends/blend blend-mode c1 c2)
+            blended (Blend/blend blend-mode c1 c2)
             a (aget blended 0)]  ;; 红通道，因灰度三通道相等
         (aset data i a)))
     {:data data :width size :height size}))

@@ -1,7 +1,7 @@
 package top.kzre.krro.brush;
 
 import top.kzre.colorutils.color.RGB;
-import top.kzre.colorutils.blend.Blends;
+import top.kzre.colorutils.blend.Blend;
 import top.kzre.krro.util.tile.Canvas;
 import top.kzre.krro.util.tile.RandomAccessIterator;
 import top.kzre.krro.util.tile.TiledCanvas;
@@ -57,7 +57,7 @@ public final class StrokeUtil {
 
                 float pixelAlpha = maskAlpha * extraOpacity;
                 float[] src = RGB.withAlpha(fgColor, baseAlpha * pixelAlpha);
-                float[] blended = Blends.blendWithAlpha(blendMode, bg, src);
+                float[] blended = Blend.blendWithAlpha(blendMode, bg, src);
 
                 if (postProcessor != null) {
                     blended = postProcessor.process(blended);

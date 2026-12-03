@@ -7,7 +7,7 @@
     [top.kzre.krro.brush.post :as post]
     [top.kzre.krro.brush.util :as util])
   (:import
-    (top.kzre.colorutils.blend Blends)
+    (top.kzre.colorutils.blend Blend)
     (top.kzre.krro.brush AbstractStroke PixelPostprocessor Stroke StrokeUtil)
     (top.kzre.krro.util.tile Canvas TiledCanvas)))
 
@@ -38,7 +38,7 @@
   (p/profile {:id :krro.brush/render-dab}
              (let [params'        (preprocess-params stroke-v)
                    dab-mask       (p/p :generate-dab (dab/generate-dab brush params'))
-                   blend-mode     (util/blend-mode-str brush Blends/NORMAL)
+                   blend-mode     (util/blend-mode-str brush Blend/NORMAL)
                    extra-opacity  (float (or (util/param :opacity params' brush) 1.0))
                    x              (int (:x params'))
                    y              (int (:y params'))
