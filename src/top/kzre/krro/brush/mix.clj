@@ -5,8 +5,13 @@
   (:import (top.kzre.colorutils.color RGB)
            (top.kzre.krro.brush Mixer)))
 
+(defn no-mix? [{:keys [mix-mode]}]
+  (or
+    (nil? mix-mode)
+    (= mix-mode :default)))
+
 (defmulti mix
-          (fn [brush-spec _params _state _canvas] (:mix-mode brush-spec)))
+          (fn [brush-spec _stroke-v _state _canvas] (:mix-mode brush-spec)))
 
 (defmethod mix :default
   [{:keys [color]} _params state _canvas]

@@ -31,7 +31,9 @@ public abstract class StrokeDecorator extends AbstractStroke implements Stroke {
     }
 
     @Override
-    public float getVelocity(PointerEvent event) { return inner.getVelocity(event); }
+    public float getVelocity(PointerEvent event) {
+        return inner.getVelocity(event);
+    }
 
     @Override
     public float getCumulativeLength(PointerEvent event) {

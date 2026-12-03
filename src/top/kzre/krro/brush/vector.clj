@@ -12,7 +12,7 @@
           (double width))
        events))
 
-(defn generate-vector-stroke
+(defn ^:deprecated generate-vector-stroke
   [brush-spec events & {:keys [max-error width-samples]
                         :or {max-error 4.0 width-samples 100}}]
   (let [widths    (vec (process-events events brush-spec))   ;; 强制求值为 vector

@@ -1,6 +1,7 @@
 package top.kzre.krro.brush;
 
 import clojure.lang.IPersistentMap;
+
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 
@@ -71,7 +72,6 @@ public final class DefaultStroke extends AbstractStroke {
 
         return newStroke;
     }
-
 
 
     @Override

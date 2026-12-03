@@ -3,21 +3,27 @@
    直接操作画布数组 data。"
   (:require [top.kzre.krro.brush.util :as util])
   (:import (top.kzre.colorutils.color RGB)
-           (top.kzre.krro.util.tile Canvas)))
+           (top.kzre.krro.brush PixelBlock)))
 
 (defmulti apply-post-effect
-          (fn [effect _pixel ^Canvas _canvas _w _h _dab-mask _brush-spec _params] (:type effect)))
+          (fn [effect
+               _pixel _canvas _brush-spec
+               _dab-mask  _dab-point]
+            (:type effect)))
 
 ;; ── 水彩边缘效果 ──────────────────────────────────────
 (defmethod apply-post-effect :watercolor-edge
-  [effect pixel ^Canvas _data _w _h dab-mask _brush-spec params]
+  [effect
+   pixel _canvas _brush-spec
+   ^PixelBlock dab-mask dab-point]
   (let [intensity (float (or (:intensity effect) 0.5))
         alpha     (RGB/alpha pixel)          ;; float
-        px        (:x params)
-        py        (:y params)]
+        px        (:x dab-point)
+        py        (:y dab-point)]
     (if (and dab-mask (> alpha 0.01) (< alpha 0.99))
-      (let [w (:width dab-mask) h (:height dab-mask)
-            data (:data dab-mask)
+      (let [w (.-width dab-mask)
+            h (.-height dab-mask)
+            data (.-data dab-mask)
             left   (if (> px 0) (aget data (+ (dec px) (* py w))) alpha)
             right  (if (< px (dec w)) (aget data (+ (inc px) (* py w))) alpha)
             up     (if (> py 0) (aget data (+ px (* (dec py) w))) alpha)
@@ -36,11 +42,13 @@
 
 ;; ── 纸纹合成效果 ──────────────────────────────────────
 (defmethod apply-post-effect :paper-texture
-  [effect pixel ^Canvas _data _w _h _dab-mask brush-spec params]
+  [effect
+   pixel _canvas brush-spec
+   _dab-mask dab-point]
   (let [strength (float (or (:strength effect) 0.2))
         paper-texture (util/param :texture effect brush-spec)
-        x (:x params)
-        y (:y params)
+        x (:x dab-point)
+        y (:y dab-point)
         paper (or paper-texture {:width 0 :height 0 :data (float-array 0)})
         pw (:width paper) ph (:height paper)
         pdata (:data paper)
@@ -60,22 +68,23 @@
 
 ;; ── 默认直通 ──────────────────────────────────────────
 (defmethod apply-post-effect :default
-  [_effect pixel ^Canvas _data _w _h _dab-mask _brush-spec _params]
+  [_ pixel _ _ _ _]
   pixel)
 
 ;; ── 管线驱动 ──────────────────────────────────────────
 (defn apply-post-pipeline
   "按顺序应用后处理效果。
-   pixel     - 当前 RGBA 数组 float[4]
+   rgba     - 当前 RGBA 数组 float[4]
    canvas      - 画布
-   w         - 画布宽度
-   h         - 画布高度
    dab-mask  - dab 遮罩 {:width :height :canvas}
    brush-spec - 笔刷定义
-   params    - 当前 dab 参数，包含 :x, :y"
-  [pixel ^Canvas canvas w h dab-mask brush-spec params]
+   dab-point    - 当前 dab 参数，包含 :x, :y"
+  [rgba canvas brush-spec
+   dab-mask dab-point]
   (let [post-spec (:post-spec brush-spec)]
-    (reduce (fn [pixel' effect]
-              (apply-post-effect effect pixel' canvas w h dab-mask brush-spec params))
-            pixel
+    (reduce (fn [pixel effect]
+              (apply-post-effect
+                effect
+                pixel canvas brush-spec dab-mask dab-point))
+            rgba
             post-spec)))
