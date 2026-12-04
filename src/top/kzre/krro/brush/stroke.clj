@@ -55,17 +55,20 @@
     (set dirty-set)))
 
 (defn- render-dab-mixed!
-  [out-canvas brush-spec dab-points]
-  (let [[dirty-tiles _mix-state]
+  [out-canvas brush-spec dab-points
+   {:keys [mix-state]
+    :or {mix-state {}}}]
+  (let [[dirty-tiles mix-state]
         (reduce (fn [[dirty mix-state] dab-point]
                   (let [[fg-color mix-state']
                         (mix/mix brush-spec dab-point mix-state out-canvas)
                         dab-dirty
                         (render-dab! out-canvas brush-spec dab-point fg-color)]
                     [(into dirty dab-dirty) mix-state']))
-                [#{} {}]
+                [#{} mix-state]
                 dab-points)]
-    [out-canvas dirty-tiles]))
+    {:dirty-tiles dirty-tiles
+     :mix-state mix-state}))
 
 ;; ── dab 预生成 ───────────────────────────────────
 (defn- gen-dab
@@ -124,16 +127,22 @@
                         (log/error e "failed to stamp dab")))))))
             cells)]
       (ForkJoinTask/invokeAll ^List tasks)
-      [out-canvas (set dirty-set)])))
+      ;; 没有需要继承的状态
+      {:dirty-tiles (set dirty-set)})))
 
 (defn render-stroke
-  [^TiledCanvas canvas ^Stroke stroke]
+  "返回{:keys [dirty-tiles canvas mix-state}"
+  [^TiledCanvas canvas ^Stroke stroke
+   ;; 可选的状态参数
+   & [state]]
   (let [out-canvas (.copy canvas)
         brush-spec (process-brush-spec (.getBrushSpec stroke))
         dab-points   (taper/taper-events
                        (.getStroke stroke)
                        ;; taper 参数带前缀，直接用顶级scope
-                       brush-spec)]
-    (if (mix/no-mix? brush-spec)
-      (render-dab-par!   out-canvas brush-spec dab-points)
-      (render-dab-mixed! out-canvas brush-spec dab-points))))
+                       brush-spec)
+        result
+        (if (mix/no-mix? brush-spec)
+          (render-dab-par! out-canvas brush-spec dab-points)
+          (render-dab-mixed! out-canvas brush-spec dab-points state))]
+    (assoc result :canvas out-canvas)))

@@ -1,5 +1,7 @@
 package top.kzre.krro.brush;
 
+import top.kzre.krro.util.math.KMath;
+
 /**
  * 在线重采样装饰器：在两个连续事件之间按等间距插入中间点，
  * 保证分布均匀。间距由 SpacingFunction 决定。
@@ -67,12 +69,12 @@ final class ResampleStroke extends SmoothStroke {
             long interpolatedTimestamp = p1.getTimestamp() + (long) ((p2.getTimestamp() - p1.getTimestamp()) * t);
 
             PointerEvent interpolated = PointerEvent.newBuilder()
-                    .x(lerp(p1.getX(), p2.getX(), t))
-                    .y(lerp(p1.getY(), p2.getY(), t))
-                    .pressure(lerp(p1.getPressure(), p2.getPressure(), t))
-                    .tiltX(lerp(p1.getTiltX(), p2.getTiltX(), t))
-                    .tiltY(lerp(p1.getTiltY(), p2.getTiltY(), t))
-                    .rotation(lerp(p1.getRotation(), p2.getRotation(), t))
+                    .x(KMath.lerp(p1.getX(), p2.getX(), t))
+                    .y(KMath.lerp(p1.getY(), p2.getY(), t))
+                    .pressure(KMath.lerp(p1.getPressure(), p2.getPressure(), t))
+                    .tiltX(KMath.lerp(p1.getTiltX(), p2.getTiltX(), t))
+                    .tiltY(KMath.lerp(p1.getTiltY(), p2.getTiltY(), t))
+                    .rotation(KMath.lerp(p1.getRotation(), p2.getRotation(), t))
                     .timestamp(interpolatedTimestamp)
                     .type(p2.getType())
                     .build();
@@ -80,10 +82,6 @@ final class ResampleStroke extends SmoothStroke {
             result = result.append(interpolated);
         }
         return result;
-    }
-
-    private static float lerp(float a, float b, float t) {
-        return a + (b - a) * t;
     }
 
     @Override

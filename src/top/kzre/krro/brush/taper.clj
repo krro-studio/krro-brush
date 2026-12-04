@@ -3,6 +3,12 @@
    必须配合 measure 模块使用，事件必须包含 :length 字段。
    运行时不做校验，由调用方保证数据完整性。")
 
+(defn tail-taper?
+  "笔刷配置是否启用了尾锥化"
+  [{:keys [taper-end-px taper-end-ratio]}]
+  (boolean
+    (or taper-end-px taper-end-ratio)))
+
 (defn- get-cumulative-length
   "获取dap事件累积长度，由Stroke 接口计算完毕"
   [dap-point]
