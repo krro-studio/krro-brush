@@ -1,7 +1,5 @@
 package top.kzre.krro.brush;
 
-import top.kzre.smooth.CompositeFilter2D;
-
 /**
  * 平滑笔触抽象基类（模板模式），子类为不可变装饰器。
  * 提供创建常见平滑笔触的静态工厂方法，所有方法返回不可变实例。

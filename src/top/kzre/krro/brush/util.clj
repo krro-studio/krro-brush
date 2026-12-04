@@ -1,18 +1,25 @@
-(ns top.kzre.krro.brush.util
-  (:import (top.kzre.colorutils MathUtils)))
+(ns top.kzre.krro.brush.util)
 
-(defn param
-  "从 map1 和 map2 中按顺序查找关键字 kw，返回第一个非 nil 的值。
-   若两个 map 都不包含该键，返回 default（可选，默认为 nil）。"
-  ([kw map1 map2]
-   (param kw map1 map2 nil))
-  ([kw map1 map2 default]
-   (if-let [v (get map1 kw)]
-     v
-     (get map2 kw default))))
+(defn- get-in-or
+  [k map1 map2]
+  (if-let [v (get-in map1 k)]
+    v
+    (get-in map2 k)))
 
-(defn clamp01 [x]
-  (MathUtils/clamp01 (float x)))
+(defn get-or
+  "从 map1 和 map2 中按顺序查找关键字 k，返回第一个非 nil 的值。
+   若两个 map 都不包含该键，返回 default（可选，默认为 nil）。
+   k 如果为 vector，就认为是路径，不允许 vector 作为 map的key"
+  ([k map1 map2]
+   (get-or k map1 map2 nil))
+  ([k map1 map2 default]
+   (or
+     (if (vector? k)
+       (get-in-or k map1 map2)
+       (if-let [v (get map1 k)]
+         v
+         (get map2 k)))
+     default)))
 
 (defn v- [a b] (mapv - a b))
 
@@ -37,6 +44,7 @@
   "将 keyword 或字符串转为字符串。nil 返回 nil。"
   [x]
   (when x (name x)))
+
 
 (defn blend-mode-str
   "从 map 中提取 :blend-mode 并转为字符串，缺失返回默认字符串。"

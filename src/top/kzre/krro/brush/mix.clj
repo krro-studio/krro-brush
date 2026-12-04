@@ -20,21 +20,21 @@
 ;; 颜色携带
 (defmethod mix :colored-brush [brush-spec params state canvas]
   (let [color      (:color brush-spec)
-        ratio      (float (util/param :blend-ratio params brush-spec 0.5))
-        decay      (float (util/param :carry-decay params brush-spec 0.5))
-        exponent   (float (util/param :decay-exponent params brush-spec 1.0))
-        min-carry  (float (util/param :min-carry params brush-spec 0.0))
+        ratio      (float (util/get-or :blend-ratio params brush-spec 0.5))
+        decay      (float (util/get-or :carry-decay params brush-spec 0.5))
+        exponent   (float (util/get-or :decay-exponent params brush-spec 1.0))
+        min-carry  (float (util/get-or :min-carry params brush-spec 0.0))
         carry      (or (:carry-color state) (RGB/rgbaToRgb color))
         cx         (float (:x params))
         cy         (float (:y params))
-        radius     (float (util/param :sample-radius params brush-spec 0.0))
+        radius     (float (util/get-or :sample-radius params brush-spec 0.0))
         fg         (Mixer/coloredBrush canvas color carry cx cy radius ratio decay exponent min-carry)]
     [fg (assoc state :carry-color (RGB/rgbaToRgb fg))]))   ; 更新携带颜色
 
 (defmethod mix :dulling [brush-spec params state canvas]
   (let [color      (:color brush-spec)
-        ratio      (float (util/param :dulling-ratio params brush-spec 0.5))
-        opacity    (float (util/param :dulling-opacity params brush-spec 1.0))
+        ratio      (float (util/get-or :dulling-ratio params brush-spec 0.5))
+        opacity    (float (util/get-or :dulling-opacity params brush-spec 1.0))
         cx         (float (:x params))
         cy         (float (:y params))
         radius     (float 0.0)   ;; 默认精确采样
@@ -44,9 +44,9 @@
 (defmethod mix :smudge [brush-spec params state canvas]
   (let [color      (:color brush-spec)
         last-params (:last-params state)
-        radius     (float (util/param :smudge-radius params brush-spec 10.0))
-        strength   (float (util/param :smudge-strength params brush-spec 0.5))
-        sample-x   (float (util/param :x last-params params))  ;; 上一个点的坐标
-        sample-y   (float (util/param :y last-params params))
+        radius     (float (util/get-or :smudge-radius params brush-spec 10.0))
+        strength   (float (util/get-or :smudge-strength params brush-spec 0.5))
+        sample-x   (float (util/get-or :x last-params params))  ;; 上一个点的坐标
+        sample-y   (float (util/get-or :y last-params params))
         fg         (Mixer/smudgeBrush canvas color sample-x sample-y radius strength)]
     [fg (assoc state :last-params params)]))

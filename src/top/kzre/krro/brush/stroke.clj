@@ -5,70 +5,57 @@
    [top.kzre.krro.brush.dab :as dab]
    [top.kzre.krro.brush.mix :as mix]
    [top.kzre.krro.brush.post :as post]
-   [top.kzre.krro.core.resources :as resources])
+   [top.kzre.krro.brush.spec :as brush.spec]
+   [top.kzre.krro.brush.taper :as taper])
   (:import
-    (java.util List Set)
-    (java.util.concurrent ConcurrentHashMap ForkJoinTask RecursiveAction)
-    (top.kzre.colorutils.color RGB)
-    (top.kzre.krro.brush
-      Bounds
-      PixelBlock
-      PixelPostprocessor
-      Stroke
-      StrokeUtil)
-    (top.kzre.krro.util.tile TiledCanvas)))
-
-(def ^:private black-color (RGB/rgba 0 0 0 1))
-
-(defn- ensure-float-array [v]
-  (if (instance? resources/float-array-class v)
-    v
-    (float-array v)))
+   (java.util List Set)
+   (java.util.concurrent ConcurrentHashMap ForkJoinTask RecursiveAction)
+   (top.kzre.krro.brush
+    Bounds
+    PixelBlock
+    PixelPostprocessor
+    Stroke
+    StrokeUtil)
+   (top.kzre.krro.util.tile TiledCanvas)))
 
 ;; ── 渲染辅助 ─────────────────────────────────────
-(defn- process-dab-point [params]
-  (-> params
+(defn- process-dab-point [dab-point]
+  (-> dab-point
       (update :x #(int (Math/round (double %))))
       (update :y #(int (Math/round (double %))))))
 
 (defn- process-brush-spec [brush-spec]
-  (update brush-spec
-          :color
-          (fn [c]
-            (if c
-              (ensure-float-array c)
-              black-color))))
+  (assoc brush-spec :color (brush.spec/get-color brush-spec)))
 
 (defn make-post-processor
-  [dab-mask brush-spec dab-point ^TiledCanvas canvas]
+  [^PixelBlock dab-mask brush-spec dab-point ^TiledCanvas canvas]
   (reify PixelPostprocessor
     (process [_ rgba]
-      (post/apply-post-pipeline
-        rgba canvas brush-spec
-        dab-mask dab-point))))
+      (post/apply-post-pipeline rgba canvas brush-spec dab-mask dab-point))))
 
-;; ── 单个 dab 渲染（直接操作 TiledCanvas） ─────────
+;; ── 单 dab 渲染（串行混合路径） ──────────────────
 (defn- render-dab!
-  [^TiledCanvas out-canvas brush dab-point fg-color]
+  [^TiledCanvas canvas brush-spec dab-point fg-color]
   (let [point (process-dab-point dab-point)
-        ^PixelBlock dab-mask (dab/gen-dab brush point)
-        blend-mode (:blend-mode brush :normal)
-        dab-opacity (:opacity brush 1.0)
-        post-processor (make-post-processor dab-mask brush point out-canvas)
-        ;; 直接调用 Stroke 的新方法，由 Java 侧处理拷贝与合并
+        ^PixelBlock dab-mask (dab/gen-dab brush-spec point)
+        blend-mode     (brush.spec/get-blend-mode brush-spec)
+        ;; 默认不开启抗ssaa锯齿
+        antialias?     (brush.spec/get-antialias brush-spec )
+        dab-opacity    (brush.spec/get-opacity brush-spec)
+        post-processor (make-post-processor dab-mask brush-spec point canvas)
         dirty-set
         (StrokeUtil/stampDab
-          out-canvas
-          dab-mask
+          canvas dab-mask
           (int (:x point)) (int (:y point))
           fg-color
           (name blend-mode)
           (float dab-opacity)
-          post-processor)]
+          post-processor
+          (boolean antialias?))]
     (set dirty-set)))
 
 (defn- render-dab-mixed!
-  [out-canvas brush-spec stroke-v]
+  [out-canvas brush-spec dab-points]
   (let [[dirty-tiles _mix-state]
         (reduce (fn [[dirty mix-state] dab-point]
                   (let [[fg-color mix-state']
@@ -77,14 +64,15 @@
                         (render-dab! out-canvas brush-spec dab-point fg-color)]
                     [(into dirty dab-dirty) mix-state']))
                 [#{} {}]
-                stroke-v)]
+                dab-points)]
     [out-canvas dirty-tiles]))
 
+;; ── dab 预生成 ───────────────────────────────────
 (defn- gen-dab
-  [out-canvas brush-spec dab-point]
+  [^TiledCanvas out-canvas brush-spec dab-point]
   (try
     (let [point (process-dab-point dab-point)
-          dab-mask (dab/gen-dab brush-spec point)
+          ^PixelBlock dab-mask (dab/gen-dab brush-spec point)
           post-processor (make-post-processor dab-mask brush-spec point out-canvas)
           cx (int (:x point))
           cy (int (:y point))
@@ -96,43 +84,41 @@
        :post-processor post-processor
        :bounds bounds})
     (catch Exception e
-      (log/error "failed to gen dab" e)
+      (log/error e "failed to gen dab")
       nil)))
 
 (defn- stamp-block!
-  [out-canvas bounds
-   {:keys [dab-mask post-processor
-           cx cy]}
-   {:keys [color blend-mode opacity]}]
-  (let [dab-opacity (or opacity 1.0)]
-    (StrokeUtil/stampDab
-      out-canvas
-      dab-mask
-      cx cy
-      color
-      (name blend-mode)
-      (float dab-opacity)
-      post-processor
-      bounds)))
+  [^TiledCanvas out-canvas ^Bounds bounds
+   {:keys [dab-mask post-processor cx cy]}
+   brush]
+  (StrokeUtil/stampDab
+    out-canvas
+    dab-mask
+    (int cx) (int cy)
+    (brush.spec/get-color brush)
+    (name (brush.spec/get-blend-mode brush))
+    (float (brush.spec/get-opacity brush))
+    post-processor
+    bounds
+    (boolean (brush.spec/get-antialias brush))))
 
+;; ── 并行路径（无 mix） ───────────────────────────
 (defn- render-dab-par!
-  [^TiledCanvas out-canvas brush-spec stroke-v]
-  (if (empty? stroke-v)
+  [^TiledCanvas out-canvas brush-spec dab-points]
+  (if (empty? dab-points)
     [out-canvas #{}]
-    (let [dabs      (keep #(gen-dab out-canvas brush-spec %) stroke-v)
+    (let [dabs      (keep #(gen-dab out-canvas brush-spec %) dab-points)
           bounds-v  (mapv :bounds dabs)
-          cells     (Bounds/arrange bounds-v)
+          cells     (Bounds/arrange bounds-v 1)
           dirty-set (ConcurrentHashMap/newKeySet)
           tasks
           (mapv
-            (fn [^Bounds bounds]
+            (fn [^Bounds c]
               (proxy [RecursiveAction] []
                 (compute []
-                  (doseq [dab dabs]
+                  (doseq [d dabs]
                     (try
-                      (let [s (stamp-block!
-                                out-canvas bounds
-                                dab brush-spec)]
+                      (let [s (stamp-block! out-canvas c d brush-spec)]
                         (when s (.addAll ^Set dirty-set s)))
                       (catch Exception e
                         (log/error e "failed to stamp dab")))))))
@@ -143,9 +129,11 @@
 (defn render-stroke
   [^TiledCanvas canvas ^Stroke stroke]
   (let [out-canvas (.copy canvas)
-        brush-spec  (process-brush-spec (.getBrushSpec stroke))
-        stroke-v (.getStroke stroke)]
+        brush-spec (process-brush-spec (.getBrushSpec stroke))
+        dab-points   (taper/taper-events
+                       (.getStroke stroke)
+                       ;; taper 参数带前缀，直接用顶级scope
+                       brush-spec)]
     (if (mix/no-mix? brush-spec)
-      ;; 没有mix的话，就能进行并行加速
-      (render-dab-par! out-canvas brush-spec stroke-v)
-      (render-dab-mixed! out-canvas brush-spec stroke-v))))
+      (render-dab-par!   out-canvas brush-spec dab-points)
+      (render-dab-mixed! out-canvas brush-spec dab-points))))

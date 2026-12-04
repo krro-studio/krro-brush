@@ -3,7 +3,8 @@
    直接操作画布数组 data。"
   (:require [top.kzre.krro.brush.util :as util])
   (:import (top.kzre.colorutils.color RGB)
-           (top.kzre.krro.brush PixelBlock)))
+           (top.kzre.krro.brush PixelBlock)
+           (top.kzre.krro.util.math KMath)))
 
 (defmulti apply-post-effect
           (fn [effect
@@ -31,7 +32,7 @@
             grad (float (Math/sqrt (+ (Math/pow (- right left) 2)
                                       (Math/pow (- down up) 2))))
             raw-factor (* grad 5.0 intensity alpha)
-            edge-factor (util/clamp01 raw-factor)
+            edge-factor (KMath/clamp01 raw-factor)
             r (aget pixel 0)
             g (aget pixel 1)
             b (aget pixel 2)
@@ -46,7 +47,7 @@
    pixel _canvas brush-spec
    _dab-mask dab-point]
   (let [strength (float (or (:strength effect) 0.2))
-        paper-texture (util/param :texture effect brush-spec)
+        paper-texture (util/get-or :texture effect brush-spec)
         x (:x dab-point)
         y (:y dab-point)
         paper (or paper-texture {:width 0 :height 0 :data (float-array 0)})
@@ -61,9 +62,10 @@
         r (aget pixel 0)
         g (aget pixel 1)
         b (aget pixel 2)
-        new-r (util/clamp01 (* r factor))
-        new-g (util/clamp01 (* g factor))
-        new-b (util/clamp01 (* b factor))]
+        ;; TODO HDR 支持
+        new-r (KMath/clamp01 (* r factor))
+        new-g (KMath/clamp01 (* g factor))
+        new-b (KMath/clamp01 (* b factor))]
     (RGB/rgba new-r new-g new-b (RGB/alpha pixel))))
 
 ;; ── 默认直通 ──────────────────────────────────────────

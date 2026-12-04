@@ -31,7 +31,8 @@ public interface DynamicsMapper {
         static {
             IFn require = Clojure.var("clojure.core", "require");
             require.invoke(Clojure.read("top.kzre.krro.brush.dynamics"));
-            mapDynamicsFn = Clojure.var("top.kzre.krro.brush.dynamics", "map-dynamics");
+            mapDynamicsFn = Clojure.var("top.kzre.krro.brush.dynamics",
+                    "map-dynamics");
 
             INSTANCE = (event, brushSpec, stroke) -> {
                 IPersistentMap eventMap = eventToMap(event, stroke);

@@ -2,11 +2,11 @@
   "动力学映射器：将传感器值（压力、速度、倾斜等）转换为 dab 参数。
    支持直接设置 (:set) 与乘法叠加 (:multiply) 两种模式。
    所有函数均为纯数据变换，不依赖外部状态。"
-  (:import (top.kzre.curve.bezier2d Curve)
-           (top.kzre.valuemapping Mappers ValueMapper)
-           (top.kzre.colorutils MathUtils))
   (:require
-    [top.kzre.krro.brush.util :as util]))
+    [top.kzre.krro.brush.util :as util])
+  (:import (top.kzre.curve.bezier2d Curve)
+           (top.kzre.krro.util.math KMath)
+           (top.kzre.valuemapping Mappers ValueMapper)))
 
 ;; ── 传感器值提取多方法 ──────────────────────────────
 (defmulti sensor-value
@@ -27,14 +27,14 @@
   (let [v (get-in event [:tilt :x] 0.0)
         max-tilt 60.0
         normalized (/ (double v) max-tilt)]
-    (MathUtils/clamp01 (+ 0.5 (/ normalized 2.0)))))
+    (KMath/clamp01 (+ 0.5 (/ normalized 2.0)))))
 
 (defmethod sensor-value :tilt-y
   [_ event]
   (let [v (get-in event [:tilt :y] 0.0)
         max-tilt 60.0
         normalized (/ (double v) max-tilt)]
-    (MathUtils/clamp01 (+ 0.5 (/ normalized 2.0)))))
+    (KMath/clamp01 (+ 0.5 (/ normalized 2.0)))))
 
 (defmethod sensor-value :rotation
   [_ event]
@@ -76,6 +76,13 @@
   (let [^ValueMapper mapper (get-mapper curve-type opts)]
     (.map mapper (double value))))
 
+(defn- process-event
+  "把一些常见的值转移到event身上作为初始值"
+  [event brush-spec]
+  (-> event
+      (assoc :radius (:radius brush-spec))
+      (assoc :opacity (:opacity brush-spec))))
+
 ;; ── 主映射函数 ──────────────────────────────────────
 (defn map-dynamics
   "根据动力学规格 brush-spec 和当前事件 event，对事件参数进行映射。
@@ -102,7 +109,7 @@
                       (assoc params param-kw mapped)
 
                       :multiply
-                      (if-let [current (util/param param-kw params brush-spec)]
+                      (if-let [current (util/get-or param-kw params brush-spec)]
                         (assoc params param-kw (* current mapped))
                         (throw (ex-info (str "Cannot multiply: parameter " param-kw " not present in event.")
                                         {:event params :missing-param param-kw})))
@@ -110,5 +117,5 @@
                       (throw (ex-info (str "Unknown dynamics mode: " mode) {:mode mode})))))
                 acc-params
                 configs)))
-    event
+    (process-event event brush-spec)
     (:dynamics brush-spec)))
