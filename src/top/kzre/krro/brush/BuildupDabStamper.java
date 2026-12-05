@@ -4,11 +4,6 @@ import top.kzre.colorutils.blend.Blend;
 import top.kzre.colorutils.color.RGB;
 import top.kzre.krro.util.pool.*;
 import top.kzre.krro.util.tile.Canvas;
-import top.kzre.krro.util.tile.RandomAccessIterator;
-import top.kzre.krro.util.tile.TiledCanvas;
-
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * 堆积模式 stamper
@@ -29,9 +24,9 @@ public final class BuildupDabStamper extends AbstractDabStamper {
                                 float opacity,
                                 float flow,
                                 PixelPostprocessor postProcessor,
-                                Bounds bounds,
+                              Long tile,
                                 boolean antiAlias) {
-        super(canvas, dab, cx, cy, fgColor, blendMode, opacity, flow, postProcessor, bounds, antiAlias);
+        super(canvas, dab, cx, cy, fgColor, blendMode, opacity, flow, postProcessor, tile, antiAlias);
     }
 
 
@@ -40,19 +35,17 @@ public final class BuildupDabStamper extends AbstractDabStamper {
     // =====================================================================
 
     @Override
-    protected Set<Long> doStamp() {
+    protected void doStamp() {
         final int maskW = dab.width;
         final int maskH = dab.height;
         final float[] maskData = dab.data;
-        final int halfW = maskW / 2;
-        final int halfH = maskH / 2;
+        final int halfW = dab.getHalfW();
+        final int halfH = dab.getHalfH();
 
-        final int minX = bounds.minX, minY = bounds.minY;
-        final int maxX = bounds.maxX + 1, maxY = bounds.maxY + 1;
-
-        Set<Long> dirtySet = new HashSet<>();
-        int tileSize = canvas.getTileSize();
-        RandomAccessIterator canvasIt = canvas.createRandomAccessIterator(true);
+        final int minX = bounds.minX;
+        final int minY = bounds.minY;
+        final int maxX = bounds.maxX + 1;
+        final int maxY = bounds.maxY + 1;
 
         float baseAlpha = RGB.alpha(fgColor);
         float perDabAlphaScale = flow * opacity; // Krita build-up：flow 与 opacity 都参与每个 dab
@@ -75,8 +68,7 @@ public final class BuildupDabStamper extends AbstractDabStamper {
                         float maskAlpha = maskData[py * maskW + px];
                         if (maskAlpha <= 0f) continue;
 
-                        canvasIt.moveTo(canvasX, canvasY);
-                        canvasIt.getPixel(backdrop);
+                        canvas.getPixel(canvasX, canvasY, backdrop);
 
                         float a = baseAlpha * maskAlpha * perDabAlphaScale;
                         if (a <= 0f) continue;
@@ -101,7 +93,7 @@ public final class BuildupDabStamper extends AbstractDabStamper {
                                 float[] r = postProcessor.process(blended);
                                 if (r != blended) System.arraycopy(r, 0, blended, 0, 4);
                             }
-                            canvasIt.setPixel(blended);
+                            canvas.setPixel(canvasX, canvasY, blended);
                         } else {
                             RGB.withAlpha(fgColor, a, source);
                             Blend.blendWithAlpha(blendMode, blended, backdrop, source);
@@ -109,11 +101,8 @@ public final class BuildupDabStamper extends AbstractDabStamper {
                                 float[] r = postProcessor.process(blended);
                                 if (r != blended) System.arraycopy(r, 0, blended, 0, 4);
                             }
-                            canvasIt.setPixel(blended);
+                            canvas.setPixel(canvasX, canvasY, blended);
                         }
-                        dirtySet.add(TiledCanvas.t(
-                                TiledCanvas.tile(canvasX, tileSize),
-                                TiledCanvas.tile(canvasY, tileSize)));
                     } else {
                         float m00 = dab.sampleMaskBilinear(px + 0.25f, py + 0.25f);
                         float m10 = dab.sampleMaskBilinear(px + 0.75f, py + 0.25f);
@@ -123,8 +112,7 @@ public final class BuildupDabStamper extends AbstractDabStamper {
                             continue;
                         }
 
-                        canvasIt.moveTo(canvasX, canvasY);
-                        canvasIt.getPixel(backdrop);
+                        canvas.getPixel(canvasX, canvasY, backdrop);
 
                         float sumR = 0f, sumG = 0f, sumB = 0f, sumA = 0f;
                         for (int k = 0; k < 4; k++) {
@@ -148,10 +136,7 @@ public final class BuildupDabStamper extends AbstractDabStamper {
                         ssaaAvg[1] = sumG * 0.25f;
                         ssaaAvg[2] = sumB * 0.25f;
                         ssaaAvg[3] = sumA * 0.25f;
-                        canvasIt.setPixel(ssaaAvg);
-                        dirtySet.add(TiledCanvas.t(
-                                TiledCanvas.tile(canvasX, tileSize),
-                                TiledCanvas.tile(canvasY, tileSize)));
+                        canvas.setPixel(canvasX, canvasY, ssaaAvg);
                     }
                 }
             }
@@ -162,7 +147,6 @@ public final class BuildupDabStamper extends AbstractDabStamper {
             if (ssaaAvg != null) poolf4.release(ssaaAvg);
         }
 
-        return dirtySet;
     }
 
     // =====================================================================
@@ -190,7 +174,7 @@ public final class BuildupDabStamper extends AbstractDabStamper {
         @Override
         public BuildupDabStamper doBuild() {
             return new BuildupDabStamper(canvas, dab, cx, cy, color, blendMode,
-                    opacity, flow, postProcessor, bounds, antiAlias);
+                    opacity, flow, postProcessor, tile, antiAlias);
         }
     }
 }

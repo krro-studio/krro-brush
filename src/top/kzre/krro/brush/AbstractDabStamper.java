@@ -19,13 +19,14 @@ public abstract class AbstractDabStamper {
     /** 每个 dab 的覆盖强度（流量），控制累积速度。 */
     protected final float flow;
     protected final PixelPostprocessor postProcessor;
-    protected final Bounds bounds;
+    protected final Long tile;
     protected final boolean antiAlias;
-
+    protected final Bounds bounds;
+    protected final int tileSize;
     protected AbstractDabStamper(Canvas canvas, PixelBlock dab, int cx, int cy,
                              float[] fgColor, String blendMode,
                              float opacity, float flow,
-                             PixelPostprocessor postProcessor, Bounds bounds,
+                             PixelPostprocessor postProcessor, Long tile,
                              boolean antiAlias) {
         this.canvas = canvas;
         this.dab = dab;
@@ -36,8 +37,10 @@ public abstract class AbstractDabStamper {
         this.opacity = opacity;
         this.flow = flow;
         this.postProcessor = postProcessor;
-        this.bounds = bounds;
+        this.tile = tile;
         this.antiAlias = antiAlias;
+        this.tileSize = canvas.getTileSize();
+        this.bounds = Bounds.fromTile(tile, tileSize);
     }
 
 
@@ -50,17 +53,20 @@ public abstract class AbstractDabStamper {
      *
      * <p>Build-up：直接把 dab 混合到主画布（主画布由调用方持久维护）。</p>
      *
-     * @return 主画布上被修改的 dirty tile 集合
      */
-    public Set<Long> stamp() {
+    public void stamp() {
         if (isOutOfBounds()) {
-            return Collections.emptySet();
+            return ;
+        }
+        if (opacity <= 0 || flow <= 0){
+            return;
         }
         // Build-up：直接写主画布
-        return doStamp();
+         doStamp();
     }
 
-    protected abstract Set<Long> doStamp();
+    protected abstract void doStamp();
+
 
 
     protected boolean isOutOfBounds() {
@@ -86,7 +92,7 @@ public abstract class AbstractDabStamper {
         protected float opacity = 1.0f;
         protected float flow = 1.0f;
         protected PixelPostprocessor postProcessor;
-        protected Bounds bounds = Bounds.UNBOUNDED;
+        protected Long tile;
         protected boolean antiAlias = false;
 
 
@@ -140,8 +146,8 @@ public abstract class AbstractDabStamper {
             return this;
         }
 
-        public BuilderBase bounds(Bounds b) {
-            this.bounds = b;
+        public BuilderBase tile(Long b) {
+            this.tile = b;
             return this;
         }
 
@@ -156,7 +162,7 @@ public abstract class AbstractDabStamper {
             if (cx == null || cy == null) throw new IllegalStateException("center 未设置");
             if (color == null || color.length < 4) throw new IllegalStateException("fgColor 非法");
             if (blendMode == null || blendMode.trim().isEmpty()) throw new IllegalStateException("blendMode 未设置");
-            if (bounds == null) throw new IllegalStateException("bounds 未设置");
+            if (tile == null) throw new IllegalStateException("tile 未设置");
             if (dab.width <= 0 || dab.height <= 0 || dab.data == null
                     || dab.data.length < (long) dab.width * dab.height)
                 throw new IllegalStateException("dab 尺寸或数据非法");

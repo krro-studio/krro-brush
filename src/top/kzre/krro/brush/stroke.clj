@@ -104,7 +104,7 @@
         (.canvas canvas)
         (.dab dab-mask)
         (.center (int cx) (int cy))
-        (.bounds (Bounds/fromTile tile-key (.getTileSize canvas)))
+        (.tile tile-key)
         (.color (brush.spec/get-color brush-spec))
         (.blendMode (name (brush.spec/get-blend-mode brush-spec)))
         (.opacity (float (brush.spec/get-opacity brush-spec)))
@@ -114,10 +114,6 @@
     (when (instance? WashDabStamper$Builder builder)
       (.strokeCanvas ^WashDabStamper$Builder builder (get-stroke-canvas state)))
     (.build builder)))
-
-(defn- stamp-tile* [& params]
-  (p/p :stamp-tile
-       (apply build-stamper params)))
 
 (defn- stamp-dab!
   "单个dab stamp."
@@ -171,10 +167,12 @@
             rest-dabs (rest ds)
             ^AbstractDabStamper stamper
             (build-stamper canvas tile-key dab brush-spec state)]
-        (.stamp stamper)
+        (p/p :stamp-tile
+             (.stamp stamper))
         (when-not (seq rest-dabs)
           (when (instance? WashDabStamper stamper)
-            (.compositeStrokeToCanvas ^WashDabStamper stamper)))
+            (p/p :composite-stroke
+                 (.compositeStrokeToCanvas ^WashDabStamper stamper))))
         (recur rest-dabs)))))
 
 (defn- render-dab-par
@@ -208,8 +206,7 @@
                (mapv #(gen-dab* canvas brush-spec %) dab-points))
           dirty-tiles (apply set/union (mapv :dab-tiles dabs))]
       (ensure-stroke-canvas-tiles state dirty-tiles)
-      (if (< (count dirty-tiles) 5)
-        ;; 瓦片太少，线程开销反而更大
+      (if (< (count dirty-tiles) 3)
         (render-dab-seq canvas dabs dirty-tiles brush-spec state)
         (render-dab-par canvas dabs dirty-tiles brush-spec state))
       ;; 没有需要继承的状态
