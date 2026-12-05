@@ -1,6 +1,7 @@
 package top.kzre.krro.brush;
 
 import top.kzre.colorutils.color.RGB;
+import top.kzre.krro.util.tile.RandomAccessIterator;
 import top.kzre.krro.util.tile.TiledCanvas;
 
 public final class Mixer {
@@ -89,7 +90,7 @@ public final class Mixer {
     }
 
     /**
-     * 高斯加权采样（供内部及外部使用）。
+     * 高斯加权采样
      */
     public static float[] sampleGaussian(TiledCanvas canvas,
                                          float cx, float cy, float radius) {
@@ -100,42 +101,54 @@ public final class Mixer {
             return pixel;
         }
 
-        int r = (int) Math.ceil(radius);
-        int x0 = (int) (cx - r);
-        int y0 = (int) (cy - r);
-        int x1 = (int) (cx + r);
-        int y1 = (int) (cy + r);
-        int w = x1 - x0 + 1;
-        int h = y1 - y0 + 1;
-        if (w <= 0 || h <= 0) return RGB.rgba(0, 0, 0, 0);
+        final double radius2 = (double) radius * radius;
+        final float sigma = radius / 2.0f;
+        final float inv2Sigma2 = 1.0f / (2.0f * sigma * sigma);
+        final float minWeight = 1e-6f; // 极边缘权重可直接丢弃，减少无效读取
 
-        float[] region = new float[w * h * 4];
-        canvas.readBytes(region, 0, x0, y0, w, h, w);
+        // 圆形采样区域的整数包围盒
+        final int x0 = (int) Math.floor(cx - radius);
+        final int x1 = (int) Math.ceil(cx + radius);
+        final int y0 = (int) Math.floor(cy - radius);
+        final int y1 = (int) Math.ceil(cy + radius);
 
-        float sigma = radius / 2.0f;
-        float sumR = 0, sumG = 0, sumB = 0, sumA = 0, sumW = 0;
+        float sumR = 0.0f, sumG = 0.0f, sumB = 0.0f, sumA = 0.0f, sumW = 0.0f;
 
-        for (int y = 0; y < h; y++) {
-            int worldY = y0 + y;
-            for (int x = 0; x < w; x++) {
-                int worldX = x0 + x;
-                float dx = worldX - cx;
-                float dy = worldY - cy;
-                float dist2 = dx * dx + dy * dy;
-                if (dist2 > radius * radius) continue;
+        final float[] pixel = new float[4];
+        final RandomAccessIterator it = canvas.createRandomAccessIterator(false);
 
-                float weight = (float) Math.exp(-0.5f * dist2 / (sigma * sigma));
-                int idx = (y * w + x) * 4;
-                sumR += weight * region[idx];
-                sumG += weight * region[idx + 1];
-                sumB += weight * region[idx + 2];
-                sumA += weight * region[idx + 3];
+        for (int y = y0; y <= y1; y++) {
+            final double dy = y - cy;
+            final double dy2 = dy * dy;
+            if (dy2 > radius2) continue;
+
+            // 当前行在圆内的有效 x 区间，省掉逐像素的开方
+            final double halfSpan = Math.sqrt(radius2 - dy2);
+            int rowX0 = (int) Math.ceil(cx - halfSpan);
+            int rowX1 = (int) Math.floor(cx + halfSpan);
+            if (rowX0 < x0) rowX0 = x0;
+            if (rowX1 > x1) rowX1 = x1;
+
+            for (int x = rowX0; x <= rowX1; x++) {
+                final double dx = x - cx;
+                final double dist2 = dx * dx + dy2;
+
+                final float weight = (float) Math.exp(-dist2 * inv2Sigma2);
+                if (weight < minWeight) continue;
+
+                it.moveTo(x, y);
+                it.getPixel(pixel);
+
+                sumR += weight * pixel[0];
+                sumG += weight * pixel[1];
+                sumB += weight * pixel[2];
+                sumA += weight * pixel[3];
                 sumW += weight;
             }
         }
 
-        if (sumW <= 0) return RGB.rgba(0, 0, 0, 0);
-        float invW = 1.0f / sumW;
+        if (sumW <= 0.0f) return RGB.rgba(0, 0, 0, 0);
+        final float invW = 1.0f / sumW;
         return RGB.rgba(sumR * invW, sumG * invW, sumB * invW, sumA * invW);
     }
 

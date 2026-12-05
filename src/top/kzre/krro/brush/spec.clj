@@ -5,17 +5,22 @@
   (:import
    (top.kzre.colorutils.color RGB)))
 
+(defn get-buildup-mode
+  "像素堆积模式"
+  [brush-spec]
+  (:buildup-mode brush-spec :wash))
 
 (defn get-antialias [brush-spec]
   (:antialias? brush-spec false))
 
-(defn get-opacity [brush-spec]
-  (:opacity brush-spec 1.0))
+
 
 (defn get-blend-mode [brush-spec]
   (:blend-mode brush-spec :normal))
 
 (def ^:private black-color (RGB/rgba 0 0 0 1))
+
+
 
 (defn- ensure-float-array [v]
   (if (instance? resources/float-array-class v)
@@ -26,3 +31,10 @@
   (if-let [c (get brush-spec :color)]
     (ensure-float-array c)
     black-color))
+
+(defn get-opacity [brush-spec]
+  (let [c (get-color brush-spec)]
+    (RGB/alpha c)))
+
+(defn get-flow [brush-spec]
+  (:flow brush-spec 1.0))
