@@ -7,7 +7,7 @@
 
 (re-export
   [top.kzre.krro.brush.stroke
-   :refer [render-stroke]])
+   :refer [render-stroke!]])
 
 (re-export
   [top.kzre.krro.brush.vector
