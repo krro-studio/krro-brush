@@ -32,9 +32,10 @@
     (ensure-float-array c)
     black-color))
 
-(defn get-opacity [brush-spec]
-  (let [c (get-color brush-spec)]
-    (RGB/alpha c)))
+(defn get-opacity
+  "opacity 是颜色alpha通道外的另外一个乘子"
+  [brush-spec]
+  (:opacity brush-spec 1.0))
 
 (defn get-flow [brush-spec]
   (:flow brush-spec 1.0))

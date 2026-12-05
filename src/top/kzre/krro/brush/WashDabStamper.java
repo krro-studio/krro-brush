@@ -7,6 +7,7 @@ import top.kzre.krro.util.tile.Canvas;
 import top.kzre.krro.util.tile.RandomAccessIterator;
 import top.kzre.krro.util.tile.TiledCanvas;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -51,7 +52,7 @@ public final class WashDabStamper extends AbstractDabStamper {
 
     protected Set<Long> doStamp() {
         accumulateDabToStroke();
-        return compositeStrokeToCanvas();
+        return Collections.emptySet();
     }
 
     // =====================================================================
@@ -148,7 +149,7 @@ public final class WashDabStamper extends AbstractDabStamper {
      * <p>性能：只遍历 strokeCanvas 的非空 tile，并跳过像素级空白；
      * NORMAL 模式内联 W3C 合成，避免 Blend 内部临时数组分配。</p>
      */
-    private Set<Long> compositeStrokeToCanvas() {
+    public Set<Long> compositeStrokeToCanvas() {
         Set<Long> dirty = new HashSet<>();
 
         Set<Long> strokeTiles = strokeCanvas.getTiles();
@@ -159,8 +160,6 @@ public final class WashDabStamper extends AbstractDabStamper {
         final int tileSize = canvas.getTileSize();
         final int bMinX = bounds.minX, bMinY = bounds.minY;
         final int bMaxX = bounds.maxX + 1, bMaxY = bounds.maxY + 1;
-
-        RandomAccessIterator canvasIt = canvas.createRandomAccessIterator(true);
 
         float[] strokePixel = poolf4.acquire();
         float[] backdrop = poolf4.acquire();
@@ -187,8 +186,7 @@ public final class WashDabStamper extends AbstractDabStamper {
                         float a = strokePixel[3] * opacity * baseAlpha;
                         if (a <= 0f) continue;
 
-                        canvasIt.moveTo(x, y);
-                        canvasIt.getPixel(backdrop);
+                        canvas.getPixel(x, y, backdrop);
 
                         if (isNormal) {
                             // 内联 W3C 合成：Co = (1-αb)αs·Cs + αb·αs·Cs + (1-αs)αb·Cb
@@ -213,7 +211,7 @@ public final class WashDabStamper extends AbstractDabStamper {
                                 float[] r = postProcessor.process(blended);
                                 if (r != blended) System.arraycopy(r, 0, blended, 0, 4);
                             }
-                            canvasIt.setPixel(blended);
+                            canvas.setPixel(x, y, blended);
                         } else {
                             RGB.withAlpha(fgColor, a, source);
                             Blend.blendWithAlpha(blendMode, blended, backdrop, source);
@@ -221,7 +219,7 @@ public final class WashDabStamper extends AbstractDabStamper {
                                 float[] r = postProcessor.process(blended);
                                 if (r != blended) System.arraycopy(r, 0, blended, 0, 4);
                             }
-                            canvasIt.setPixel(blended);
+                            canvas.setPixel(x, y, blended);
                         }
                     }
                 }

@@ -70,7 +70,7 @@ public abstract class AbstractDabStamper {
         final int halfH = maskH / 2;
 
         final int minX = bounds.minX, minY = bounds.minY;
-        final int maxX = bounds.maxX, maxY = bounds.maxY;
+        final int maxX = bounds.maxX + 1, maxY = bounds.maxY + 1;
 
         // AABB 早退
         return (cx + halfW + 1 < minX && cy + halfH + 1 < minY)

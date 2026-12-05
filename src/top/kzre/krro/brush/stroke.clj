@@ -13,7 +13,7 @@
     (java.util List Set)
     (java.util.concurrent ForkJoinTask RecursiveAction)
     (top.kzre.krro.brush
-      AbstractDabStamper$BuilderBase Bounds
+      AbstractDabStamper AbstractDabStamper$BuilderBase Bounds
       BuildupDabStamper WashDabStamper
       PixelBlock PixelPostprocessor
       Stroke WashDabStamper$Builder)
@@ -40,6 +40,10 @@
       (= :wash (brush.spec/get-buildup-mode brush-spec))
       (ensure-stroke-canvas canvas))))
 
+
+(defn- ensure-stroke-canvas-tiles [state tiles]
+  (when-let [^TiledCanvas c (get-stroke-canvas state)]
+    (.ensureTiles c tiles)))
 
 ;; ── 渲染辅助 ─────────────────────────────────────
 (defn- process-dab-point [dab-point]
@@ -82,7 +86,11 @@
       (log/error e "failed to gen dab")
       nil)))
 
-(defn- stamp-tile!
+(defn- gen-dab* [& params]
+  (p/p :gen-dab
+       (apply gen-dab params)))
+
+(defn- build-stamper
   [^TiledCanvas canvas
    tile-key
    {:keys [dab-mask post-processor cx cy]}
@@ -105,21 +113,25 @@
         (.antiAlias (boolean (brush.spec/get-antialias brush-spec))))
     (when (instance? WashDabStamper$Builder builder)
       (.strokeCanvas ^WashDabStamper$Builder builder (get-stroke-canvas state)))
-    (-> builder
-        (.build)
-        (.stamp))))
+    (.build builder)))
 
 (defn- stamp-tile* [& params]
   (p/p :stamp-tile
-       (apply stamp-tile! params)))
+       (apply build-stamper params)))
 
 (defn- stamp-dab!
   "单个dab stamp."
-  [^TiledCanvas canvas brush-spec dab-point state]
+  [^TiledCanvas canvas brush-spec dab-point state
+   last-dab?]
   (let [{:keys [dab-tiles] :as dab}
         (gen-dab canvas brush-spec dab-point)]
+    (ensure-stroke-canvas-tiles state dab-tiles)
     (doseq [t dab-tiles]
-      (stamp-tile* canvas t dab brush-spec state))
+      (let [^AbstractDabStamper stamper (build-stamper canvas t dab brush-spec state)]
+        (.stamp stamper)
+        (when last-dab?
+          (when (instance? WashDabStamper stamper)
+            (.compositeStrokeToCanvas ^WashDabStamper stamper)))))
     dab-tiles))
 
 (defn- render-dab-mixed!
@@ -128,21 +140,62 @@
     :or {mix-state {}}
     :as state}]
   (let [[dirty-tiles mix-state]
-        (reduce (fn [[tiles-acc mix-state] dab-point]
-                  (let [[fg-color mix-state']
-                        (mix/mix brush-spec dab-point mix-state canvas)
-                        dab-tiles
-                        (stamp-dab! canvas
-                                     ;; 使用mix的新颜色
-                                     (assoc brush-spec
-                                       :color fg-color)
-                                     dab-point  state)]
-                    [(into tiles-acc dab-tiles) mix-state']))
-                [#{} mix-state]
-                dab-points)]
+        (loop [points dab-points
+               tiles-acc #{}
+               mix-state mix-state]
+          (if-not (seq points)
+            [tiles-acc mix-state]
+            (let [dab-point (first points)
+                  rest-points (rest points)
+                  [fg-color mix-state']
+                  (mix/mix brush-spec dab-point mix-state canvas)
+                  dab-tiles
+                  (stamp-dab!
+                    canvas
+                    ;; 使用mix的新颜色
+                    (assoc brush-spec
+                      :color fg-color)
+                    dab-point  state
+                    (empty? rest-points))]
+              (recur rest-points
+                     (into tiles-acc dab-tiles)
+                     mix-state'))))]
 
     {:dirty-tiles dirty-tiles
      :mix-state mix-state}))
+
+(defn- stamp-tile! [canvas tile-key dabs brush-spec state]
+  (loop [ds dabs]
+    (when (seq ds)
+      (let [dab (first ds)
+            rest-dabs (rest ds)
+            ^AbstractDabStamper stamper
+            (build-stamper canvas tile-key dab brush-spec state)]
+        (.stamp stamper)
+        (when-not (seq rest-dabs)
+          (when (instance? WashDabStamper stamper)
+            (.compositeStrokeToCanvas ^WashDabStamper stamper)))
+        (recur rest-dabs)))))
+
+(defn- render-dab-par
+  [canvas dabs dirty-tiles brush-spec state]
+  (log/debug
+    "render-dab-par, tiles=" (count dirty-tiles) ", dabs=" (count dabs))
+  (let [tasks
+        (mapv
+          (fn [tile-key]
+            (proxy [RecursiveAction] []
+              (compute []
+                (stamp-tile! canvas tile-key dabs brush-spec state))))
+          dirty-tiles)]
+    (p/p :render-tiles-par
+      (ForkJoinTask/invokeAll ^List tasks))))
+
+(defn- render-dab-seq
+  [canvas dabs dirty-tiles brush-spec state]
+  (p/p :render-tiles-seq
+    (doseq [tile-key dirty-tiles]
+      (stamp-tile! canvas tile-key dabs brush-spec state))))
 
 ;; ── 并行路径（无 mix） ───────────────────────────
 (defn- render-dab-par!
@@ -150,22 +203,15 @@
    brush-spec dab-points state]
   (if (empty? dab-points)
     {:dirty-tiles #{}}
-    (let [dabs      (keep #(gen-dab canvas brush-spec %) dab-points)
-          dirty-tiles    (apply set/union (mapv :dab-tiles dabs))
-          tasks
-          (mapv
-            (fn [tile-key]
-              (proxy [RecursiveAction] []
-                (compute []
-                  (doseq [dab dabs]
-                    (try
-                      (stamp-tile* canvas tile-key dab brush-spec state)
-                      (catch Exception e
-                        (log/error e "failed to stamp dab")))))))
-            dirty-tiles)]
-      (p/p
-        :render-blocks
-        (ForkJoinTask/invokeAll ^List tasks))
+    (let [dabs
+          (p/p :gen-dabs
+               (mapv #(gen-dab* canvas brush-spec %) dab-points))
+          dirty-tiles (apply set/union (mapv :dab-tiles dabs))]
+      (ensure-stroke-canvas-tiles state dirty-tiles)
+      (if (< (count dirty-tiles) 5)
+        ;; 瓦片太少，线程开销反而更大
+        (render-dab-seq canvas dabs dirty-tiles brush-spec state)
+        (render-dab-par canvas dabs dirty-tiles brush-spec state))
       ;; 没有需要继承的状态
       {:dirty-tiles dirty-tiles})))
 
@@ -191,8 +237,8 @@
     (.keepTiles original-copy dirty-tiles)
     (.mergeCanvas working-canvas original-copy)
     (.close original-copy)
-    (-> state
-        (merge result))))
+
+    (merge state result)))
 
 (defn render-stroke!
   "返回{:keys [dirty-tiles canvas]}
