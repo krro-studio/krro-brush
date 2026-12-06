@@ -1,7 +1,9 @@
 (ns top.kzre.krro.brush.taper
   "基于 :length 的锥化模块。
    必须配合 measure 模块使用，事件必须包含 :length 字段。
-   运行时不做校验，由调用方保证数据完整性。")
+   运行时不做校验，由调用方保证数据完整性。"
+  (:require
+   [taoensso.tufte :as p]))
 
 (defn tail-taper?
   "笔刷配置是否启用了尾锥化"
@@ -29,27 +31,30 @@
            taper-start-ratio taper-end-ratio
            taper-fields]
     :or   {taper-start-ratio 0.0, taper-end-ratio 0.0
-           taper-fields []}}]
-  (if (or  (empty? events) (empty? taper-fields))
-    events
-    (let [total  (double (get-cumulative-length (last events)))
-          start  (double (or taper-start-px (* total taper-start-ratio)))
-          end    (double (or taper-end-px   (* total taper-end-ratio)))]
-      (if (and (zero? start) (zero? end))
-        events
-        (mapv (fn [ev]
-                (let [dist   (get-cumulative-length ev)
-                      from-start dist
-                      from-end   (- total dist)
-                      start-factor (if (pos? start) (min 1.0 (/ from-start start)) 1.0)
-                      end-factor   (if (pos? end)   (min 1.0 (/ from-end end))   1.0)
-                      factor       (min start-factor end-factor)]
-                  (reduce (fn [m f] (if (contains? m f)
-                                      (update m f #(* (double %) factor))
-                                      m))
-                          ev
-                          taper-fields)))
-              events)))))
+           taper-fields []}
+    :as params}]
+  (p/p :taper-events
+       (if (or  (empty? events) (empty? taper-fields))
+         events
+         (let [total  (double (get-cumulative-length (last events)))
+               start  (double (or taper-start-px (* total taper-start-ratio)))
+               end    (double (or taper-end-px   (* total taper-end-ratio)))]
+           (if (or (and (zero? start) (zero? end))
+                   (and (zero? end) (> (get-cumulative-length (first events)) start)))
+             events
+             (mapv (fn [ev]
+                     (let [dist   (get-cumulative-length ev)
+                           from-start dist
+                           from-end   (- total dist)
+                           start-factor (if (pos? start) (min 1.0 (/ from-start start)) 1.0)
+                           end-factor   (if (pos? end)   (min 1.0 (/ from-end end))   1.0)
+                           factor       (min start-factor end-factor)]
+                       (reduce (fn [m f] (if (contains? m f)
+                                           (update m f #(* (double %) factor))
+                                           m))
+                               ev
+                               taper-fields)))
+                   events))))))
 
 (defn- taper-stroke
   "对 stroke map 的 :params 向量进行锥化，返回新的 stroke map。

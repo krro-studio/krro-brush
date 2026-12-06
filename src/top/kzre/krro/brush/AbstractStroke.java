@@ -1,10 +1,7 @@
 package top.kzre.krro.brush;
 
-import clojure.lang.IPersistentMap;
-import clojure.lang.IPersistentVector;
-import clojure.lang.PersistentVector;
+import clojure.lang.*;
 
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
 
 /**
@@ -12,31 +9,53 @@ import java.util.IdentityHashMap;
  */
 public abstract class AbstractStroke implements Stroke {
     private final DynamicsMapper mapper = DynamicsMapper.instance();
-    private final IdentityHashMap<PointerEvent, IPersistentMap> cache;
+
     private final IPersistentMap brushSpec;
-
-    protected AbstractStroke(IPersistentMap brushSpec) {
+    protected final IdentityHashMap<PointerEvent, IPersistentMap> paramsCache;
+    protected AbstractStroke(IPersistentMap brushSpec,
+                             IdentityHashMap<PointerEvent, IPersistentMap> paramsCache) {
         this.brushSpec = brushSpec;
-        this.cache = new IdentityHashMap<>();
+        this.paramsCache = paramsCache;
     }
-    @Override
-    public IPersistentVector getStroke() {
-        int n = this.size();
-        ArrayList<IPersistentMap> list = new ArrayList<>(n);
 
-        for (int i = 0; i < n; i++) {
+    @Override
+    public IPersistentCollection getStroke() {
+        int n = this.size();
+        int start = 0;
+        return getStroke(start, n);
+    }
+
+    public IPersistentCollection getStroke(int start, int end) {
+        IPersistentCollection result = PersistentVector.create();
+        for (int i = start; i < end; i++) {
             PointerEvent e = this.getEvent(i);
-            list.add(getStrokeEvent(e));  // 触发缓存计算
+            result = RT.conj(result, getStrokeEvent(e));
         }
-        return PersistentVector.create(list);
+        return result;
     }
 
     public IPersistentMap getStrokeEvent(PointerEvent e) {
-        return cache.computeIfAbsent(e, k -> mapper.map(k, brushSpec, this));
+        return paramsCache.computeIfAbsent(e, k -> mapper.map(k, brushSpec, this));
     }
 
     @Override
     public IPersistentMap getBrushSpec(){
         return this.brushSpec;
+    }
+
+    public Stroke last(int n) {
+        return StrokeView.last(this, n);
+    }
+
+    public Stroke last() {
+        return StrokeView.last(this, 1);
+    }
+
+    public Stroke first(int n) {
+        return StrokeView.first(this, n);
+    }
+
+    public Stroke first() {
+        return StrokeView.first(this, 1);
     }
 }

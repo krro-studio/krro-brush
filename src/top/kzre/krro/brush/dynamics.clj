@@ -3,10 +3,12 @@
    支持直接设置 (:set) 与乘法叠加 (:multiply) 两种模式。
    所有函数均为纯数据变换，不依赖外部状态。"
   (:require
-    [top.kzre.krro.brush.util :as util])
-  (:import (top.kzre.curve.bezier2d Curve)
-           (top.kzre.krro.util.math KMath)
-           (top.kzre.valuemapping Mappers ValueMapper)))
+   [taoensso.tufte :as p]
+   [top.kzre.krro.brush.util :as util])
+  (:import
+   (top.kzre.curve.bezier2d Curve)
+   (top.kzre.krro.util.math KMath)
+   (top.kzre.valuemapping Mappers ValueMapper)))
 
 ;; ── 传感器值提取多方法 ──────────────────────────────
 (defmulti sensor-value
@@ -96,26 +98,27 @@
      :set      （默认）直接将映射结果设置为参数值。
      :multiply 将映射结果作为乘子，乘以事件原有值后更新。若事件中不存在该参数则抛出异常。"
   [event brush-spec]
-  (reduce-kv
-    (fn [acc-params param-kw config]
-      (let [configs (if (map? config) [config] config)]  ;; 统一为向量
-        (reduce (fn [params {:keys [sensor curve min max mode] :as opts
-                             :or {curve :linear, min 0.0, max 1.0, mode :set}}]
-                  (let [raw-value (sensor-value sensor event)
-                        curved    (apply-curve raw-value curve (dissoc opts :sensor :curve :min :max :mode))
-                        mapped    (+ (double min) (* (- (double max) (double min)) curved))]
-                    (case mode
-                      :set
-                      (assoc params param-kw mapped)
+  (p/p :map-dynamics
+       (reduce-kv
+         (fn [acc-params param-kw config]
+           (let [configs (if (map? config) [config] config)]  ;; 统一为向量
+             (reduce (fn [params {:keys [sensor curve min max mode] :as opts
+                                  :or {curve :linear, min 0.0, max 1.0, mode :set}}]
+                       (let [raw-value (sensor-value sensor event)
+                             curved    (apply-curve raw-value curve (dissoc opts :sensor :curve :min :max :mode))
+                             mapped    (+ (double min) (* (- (double max) (double min)) curved))]
+                         (case mode
+                           :set
+                           (assoc params param-kw mapped)
 
-                      :multiply
-                      (if-let [current (util/get-or param-kw params brush-spec)]
-                        (assoc params param-kw (* current mapped))
-                        (throw (ex-info (str "Cannot multiply: parameter " param-kw " not present in event.")
-                                        {:event params :missing-param param-kw})))
+                           :multiply
+                           (if-let [current (util/get-or param-kw params brush-spec)]
+                             (assoc params param-kw (* current mapped))
+                             (throw (ex-info (str "Cannot multiply: parameter " param-kw " not present in event.")
+                                             {:event params :missing-param param-kw})))
 
-                      (throw (ex-info (str "Unknown dynamics mode: " mode) {:mode mode})))))
-                acc-params
-                configs)))
-    (process-event event brush-spec)
-    (:dynamics brush-spec)))
+                           (throw (ex-info (str "Unknown dynamics mode: " mode) {:mode mode})))))
+                     acc-params
+                     configs)))
+         (process-event event brush-spec)
+         (:dynamics brush-spec))))

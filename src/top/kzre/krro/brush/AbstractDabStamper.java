@@ -4,9 +4,6 @@ import top.kzre.colorutils.blend.Blend;
 import top.kzre.krro.util.math.KMath;
 import top.kzre.krro.util.tile.Canvas;
 
-import java.util.Collections;
-import java.util.Set;
-
 public abstract class AbstractDabStamper {
     protected final Canvas canvas;
     protected final PixelBlock dab;

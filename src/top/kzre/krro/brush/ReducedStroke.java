@@ -34,7 +34,7 @@ public final class ReducedStroke extends AbstractStroke implements Stroke {
                           float velocity,
                           float cumulativeLength,
                           IPersistentMap brushSpec) {
-        super(brushSpec);
+        super(brushSpec, new IdentityHashMap<>());
         this.distanceThreshold = distanceThreshold;
         this.strokes = strokes;
         this.indexMap = indexMap;

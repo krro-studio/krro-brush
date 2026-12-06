@@ -1,5 +1,6 @@
 package top.kzre.krro.brush;
 
+import clojure.lang.IPersistentCollection;
 import clojure.lang.IPersistentMap;
 import clojure.lang.IPersistentVector;
 
@@ -27,24 +28,10 @@ public interface Stroke {
         return size() == 0;
     }
 
-    IPersistentVector getStroke();
+    IPersistentCollection getStroke();
 
     IPersistentMap getBrushSpec();
 
-    default Stroke last(int n) {
-        return StrokeView.last(this, n);
-    }
 
-    default Stroke last() {
-        return StrokeView.last(this, 1);
-    }
-
-    default Stroke first(int n) {
-        return StrokeView.first(this, n);
-    }
-
-    default Stroke first() {
-        return StrokeView.first(this, 1);
-    }
 
 }

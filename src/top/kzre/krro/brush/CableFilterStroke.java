@@ -6,17 +6,17 @@ final class CableFilterStroke extends SmoothStroke {
 
     private final CompositeFilter2D filter;
 
-    private CableFilterStroke(Stroke inner, CompositeFilter2D filter) {
+    private CableFilterStroke(AbstractStroke inner, CompositeFilter2D filter) {
         super(inner);
         this.filter = filter;
     }
 
-    static CableFilterStroke create(Stroke inner, double alpha, double initX, double initY) {
+    static CableFilterStroke create(AbstractStroke inner, double alpha, double initX, double initY) {
         CompositeFilter2D filter = CompositeFilter2D.newCable2D(alpha, initX, initY);
         return new CableFilterStroke(inner, filter);
     }
 
-    static CableFilterStroke create(Stroke inner, double alpha) {
+    static CableFilterStroke create(AbstractStroke inner, double alpha) {
         CompositeFilter2D filter = CompositeFilter2D.newCable2D(alpha);
         return new CableFilterStroke(inner, filter);
     }
@@ -38,7 +38,7 @@ final class CableFilterStroke extends SmoothStroke {
                 .type(e.getType())
                 .build();
 
-        Stroke newInner = inner.append(smoothed);
+        AbstractStroke newInner = (AbstractStroke) inner.append(smoothed);
         return new CableFilterStroke(newInner, newFilter);
     }
 }

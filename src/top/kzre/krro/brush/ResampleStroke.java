@@ -13,7 +13,7 @@ final class ResampleStroke extends SmoothStroke {
     private final SpacingFunction spacingFn;
     private final PointerEvent lastEvent; // 上一次处理的事件，用于计算间距
 
-    private ResampleStroke(Stroke inner, SpacingFunction spacingFn, PointerEvent lastEvent) {
+    private ResampleStroke(AbstractStroke inner, SpacingFunction spacingFn, PointerEvent lastEvent) {
         super(inner);
         this.spacingFn = spacingFn;
         this.lastEvent = lastEvent;
@@ -22,7 +22,7 @@ final class ResampleStroke extends SmoothStroke {
     /**
      * 创建新的重采样笔触，初始 lastEvent 为 null（表示尚未收到事件）。
      */
-    static ResampleStroke create(Stroke inner, SpacingFunction spacingFn) {
+    static ResampleStroke create(AbstractStroke inner, SpacingFunction spacingFn) {
         return new ResampleStroke(inner, spacingFn, null);
     }
 
@@ -45,7 +45,7 @@ final class ResampleStroke extends SmoothStroke {
         }
 
         // 返回新实例，lastEvent 更新为当前事件
-        return new ResampleStroke(newInner, spacingFn, e);
+        return new ResampleStroke((AbstractStroke)newInner, spacingFn, e);
     }
 
     /**

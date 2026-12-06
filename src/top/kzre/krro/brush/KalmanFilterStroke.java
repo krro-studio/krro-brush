@@ -6,12 +6,12 @@ final class KalmanFilterStroke extends SmoothStroke {
 
     private final CompositeFilter2D filter;
 
-    private KalmanFilterStroke(Stroke inner, CompositeFilter2D filter) {
+    private KalmanFilterStroke(AbstractStroke inner, CompositeFilter2D filter) {
         super(inner);
         this.filter = filter;
     }
 
-    static KalmanFilterStroke create(Stroke inner,
+    static KalmanFilterStroke create(AbstractStroke inner,
                                      double processNoise,
                                      double measurementNoise,
                                      double initX,
@@ -39,7 +39,7 @@ final class KalmanFilterStroke extends SmoothStroke {
                 .type(e.getType())
                 .build();
 
-        Stroke newInner = inner.append(smoothed);
+        AbstractStroke newInner = (AbstractStroke) inner.append(smoothed);
         return new KalmanFilterStroke(newInner, newFilter);
     }
 }

@@ -222,14 +222,18 @@
   (let [original-copy (.copy original-canvas)
         brush-spec (process-brush-spec (.getBrushSpec stroke))
         state (process-state state brush-spec working-canvas)
-        dab-points   (taper/taper-events
-                       (.getStroke stroke)
-                       ;; taper 参数带前缀，直接用顶级scope
-                       brush-spec)
+        dab-points
+        (p/p :process-stroke
+             (taper/taper-events
+               (.getStroke stroke)
+               ;; taper 参数带前缀，直接用顶级scope
+               brush-spec))
         result
         (if (mix/no-mix? brush-spec)
-          (render-dab-par! original-copy brush-spec dab-points state)
-          (render-dab-mixed! original-copy brush-spec dab-points state))
+          (p/p :render-dab-par!
+            (render-dab-par! original-copy brush-spec dab-points state))
+          (p/p :render-dab-mixed!
+            (render-dab-mixed! original-copy brush-spec dab-points state)))
         ^Set dirty-tiles (:dirty-tiles result)]
     (.keepTiles original-copy dirty-tiles)
     (.mergeCanvas working-canvas original-copy)

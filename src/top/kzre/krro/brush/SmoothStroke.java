@@ -6,7 +6,7 @@ package top.kzre.krro.brush;
  */
 public abstract class SmoothStroke extends StrokeDecorator {
 
-    protected SmoothStroke(Stroke inner) {
+    protected SmoothStroke(AbstractStroke inner) {
         super(inner);
     }
 
@@ -14,7 +14,7 @@ public abstract class SmoothStroke extends StrokeDecorator {
      * 创建 Cable 低通滤波笔触。
      * 初始坐标取自内部笔触的第一个事件，若内部为空则使用 (0,0)。
      */
-    public static SmoothStroke cable(Stroke inner, double alpha) {
+    public static SmoothStroke cable(AbstractStroke inner, double alpha) {
         double initX = 0, initY = 0;
         if (!inner.isEmpty()) {
             PointerEvent first = inner.getFirstEvent();
@@ -30,7 +30,7 @@ public abstract class SmoothStroke extends StrokeDecorator {
      * @param measurementNoise 测量噪声方差
      * @param initError        初始协方差（对角线值）
      */
-    public static SmoothStroke kalman(Stroke inner,
+    public static SmoothStroke kalman(AbstractStroke inner,
                                       double processNoise,
                                       double measurementNoise,
                                       double initError) {
@@ -47,7 +47,7 @@ public abstract class SmoothStroke extends StrokeDecorator {
     /**
      * 重采样笔触（保持不可变，需自行实现）。
      */
-    public static SmoothStroke resample(Stroke inner, SpacingFunction spacingFn) {
+    public static SmoothStroke resample(AbstractStroke inner, SpacingFunction spacingFn) {
         return ResampleStroke.create(inner, spacingFn);
     }
 }

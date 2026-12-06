@@ -1,5 +1,6 @@
 package top.kzre.krro.brush;
 
+import clojure.lang.IPersistentCollection;
 import clojure.lang.IPersistentMap;
 import clojure.lang.IPersistentVector;
 import clojure.lang.RT;
@@ -11,7 +12,7 @@ import clojure.lang.RT;
  */
 public final class StrokeView implements Stroke {
 
-    private final Stroke parent;
+    private final AbstractStroke parent;
     private final int start;
     private final int length;
 
@@ -22,7 +23,7 @@ public final class StrokeView implements Stroke {
      * @param start  起始索引（包含），必须 >= 0
      * @param length 子序列长度，必须 >= 0 且 start + length <= parent.size()
      */
-    public StrokeView(Stroke parent, int start, int length) {
+    public StrokeView(AbstractStroke parent, int start, int length) {
         if (parent == null) {
             throw new IllegalArgumentException("parent cannot be null");
         }
@@ -43,7 +44,7 @@ public final class StrokeView implements Stroke {
     /**
      * 创建一个包含末尾最多 n 个事件的 SubStroke 视图。
      */
-    public static StrokeView last(Stroke parent, int n) {
+    public static StrokeView last(AbstractStroke parent, int n) {
         if (parent == null) {
             throw new IllegalArgumentException("parent cannot be null");
         }
@@ -60,7 +61,7 @@ public final class StrokeView implements Stroke {
     /**
      * 创建一个包含开头最多 n 个事件的 SubStroke 视图。
      */
-    public static StrokeView first(Stroke parent, int n) {
+    public static StrokeView first(AbstractStroke parent, int n) {
         if (parent == null) {
             throw new IllegalArgumentException("parent cannot be null");
         }
@@ -109,9 +110,8 @@ public final class StrokeView implements Stroke {
     }
 
     @Override
-    public IPersistentVector getStroke() {
-        IPersistentVector full = parent.getStroke();
-        return RT.subvec(full, start, start + length);
+    public IPersistentCollection getStroke() {
+        return  parent.getStroke(start, start + length);
     }
 
     @Override

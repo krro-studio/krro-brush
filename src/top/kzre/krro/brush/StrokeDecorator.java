@@ -1,17 +1,17 @@
 package top.kzre.krro.brush;
 
-import clojure.lang.IPersistentVector;
+import clojure.lang.IPersistentCollection;
 
 public abstract class StrokeDecorator extends AbstractStroke implements Stroke {
-    protected final Stroke inner;
+    protected final AbstractStroke inner;
 
-    protected StrokeDecorator(Stroke inner) {
-        super(inner.getBrushSpec());
+    protected StrokeDecorator(AbstractStroke inner) {
+        super(inner.getBrushSpec(), inner.paramsCache);
         this.inner = inner;
     }
 
     @Override
-    public IPersistentVector getStroke() {
+    public IPersistentCollection getStroke() {
         return inner.getStroke();
     }
 

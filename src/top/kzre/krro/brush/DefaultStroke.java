@@ -22,8 +22,9 @@ public final class DefaultStroke extends AbstractStroke {
                           IdentityHashMap<PointerEvent, Integer> indexMap,
                           PointerEvent lastEvent,
                           float velocity,
-                          float cumulativeLength) {
-        super(brushSpec);
+                          float cumulativeLength,
+                          IdentityHashMap<PointerEvent, IPersistentMap> paramsCache) {
+        super(brushSpec, paramsCache);
         this.index = index;
         this.strokes = strokes;
         this.indexMap = indexMap;
@@ -36,7 +37,8 @@ public final class DefaultStroke extends AbstractStroke {
     public static DefaultStroke create(IPersistentMap brushSpec) {
         ArrayList<DefaultStroke> strokes = new ArrayList<>();
         IdentityHashMap<PointerEvent, Integer> indexMap = new IdentityHashMap<>(INITIAL_CAPACITY);
-        return new DefaultStroke(-1, brushSpec, strokes, indexMap, null, 0f, 0f);
+        return new DefaultStroke(-1, brushSpec, strokes, indexMap, null, 0f, 0f,
+                new IdentityHashMap<>());
     }
 
     @Override
@@ -63,7 +65,8 @@ public final class DefaultStroke extends AbstractStroke {
                 this.indexMap,          // 共享同一个映射
                 e,
                 vel,
-                len
+                len,
+                paramsCache
         );
 
         // 更新共享列表与索引映射
